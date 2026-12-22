@@ -157,8 +157,10 @@ rows = [r for r in rows if int(r[10]) >= 500]
 w("# qstart/qend are CW offsets from 16.9 Mb; tstart/tend are DP offsets from 16.8 Mb")
 for r in sorted(rows, key=lambda r: int(r[2])):
     w("\t".join(r))
-cwseq = run(["samtools", "faidx", a.cw, "OX243821.1_RagTag:16900001-17800000"]).split("\n", 1)[1].replace("\n", "").upper()
-dpseq = run(["samtools", "faidx", a.dp, "OX243821.1:16800001-17800000"]).split("\n", 1)[1].replace("\n", "").upper()
+def seq_of(path):
+    t = open(path).read().split("\n", 1)
+    return t[1].replace("\n", "").upper() if len(t) > 1 else ""
+cwseq, dpseq = seq_of(cwf), seq_of(dpf)
 w("# N runs (>=100) CW: " + ", ".join(f"{m.start()}-{m.end()}" for m in re.finditer(r"N{100,}", cwseq)))
 w("# N runs (>=100) DP: " + ", ".join(f"{m.start()}-{m.end()}" for m in re.finditer(r"N{100,}", dpseq)))
 del cwseq, dpseq

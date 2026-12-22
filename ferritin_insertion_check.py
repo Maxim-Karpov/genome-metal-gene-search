@@ -13,14 +13,28 @@ Usage:
   python3 ferritin_insertion_check.py --cw CW.fa --dp DP.fa --query ferritin_q.faa
 Needs samtools, minimap2, makeblastdb, tblastn on PATH.
 """
-import argparse, os, re, subprocess
+import argparse, os, re, shutil, subprocess, sys
 
 def run(cmd, **kw):
     return subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, **kw).stdout
 
 def fetch(fa, region):
-    out = run(["samtools", "faidx", fa, region])
-    return "".join(out.split("\n")[1:]).upper()
+    """Region chrom:start-end (1-based). Uses samtools if present, otherwise reads the FASTA directly."""
+    if shutil.which("samtools"):
+        out = run(["samtools", "faidx", fa, region])
+        return "".join(out.split("\n")[1:]).upper()
+    chrom, rng = region.rsplit(":", 1)
+    start, end = (int(x) for x in rng.split("-"))
+    parts, on = [], False
+    with open(fa) as f:
+        for line in f:
+            if line.startswith(">"):
+                if on:
+                    break
+                on = line[1:].split()[0] == chrom
+            elif on:
+                parts.append(line.strip())
+    return "".join(parts)[start - 1:end].upper()
 
 def write_fa(path, name, seq):
     with open(path, "w") as f:
@@ -56,6 +70,12 @@ def main():
     ap.add_argument("--max-gap", type=int, default=60000)
     ap.add_argument("--tmp", default="fer_ins_tmp")
     a = ap.parse_args()
+    missing = [t for t in ("minimap2", "makeblastdb", "tblastn") if not shutil.which(t)]
+    if missing:
+        sys.exit("not on PATH: " + ", ".join(missing) + "\nactivate the conda env you use for minimap2/BLAST "
+                 "(conda env list), or: conda install -c bioconda minimap2 blast")
+    if not shutil.which("samtools"):
+        print("(samtools not found: reading the FASTA files directly, which takes a minute or two)\n")
     os.makedirs(a.tmp, exist_ok=True)
 
     d0, d1 = map(mb, a.dp_win.split("-"))
@@ -71,8 +91,24 @@ def main():
     for line in run(["minimap2", "-x", "asm20", "-c", "--secondary=no", dfa, cfa]).splitlines():
         f = line.split("\t")
         qs, qe, strand, ts, te, alen = int(f[2]), int(f[3]), f[4], int(f[7]), int(f[8]), int(f[10])
-        if alen >= 2000:
-            rows.append(dict(qs=qs, qe=qe, st=strand, ts=ts, te=te, alen=alen))
+        if alen < 2000:
+            continue
+        cg = next((x[5:] for x in f[12:] if x.startswith("cg:Z:")), "")
+        # split the alignment at long deletions (DP sequence with no CW counterpart inside one alignment)
+        t, q = ts, (qs if strand == "+" else qe)
+        bs_t, bs_q = t, q
+        for n, op in re.findall(r"(\d+)([MIDNSHP=X])", cg):
+            n = int(n)
+            if op == "D" and n >= a.min_gap:
+                rows.append(dict(qs=min(bs_q, q), qe=max(bs_q, q), st=strand, ts=bs_t, te=t, alen=t - bs_t))
+                t += n
+                bs_t, bs_q = t, q
+                continue
+            if op in "M=XD":
+                t += n
+            if op in "M=XI":
+                q += n if strand == "+" else -n
+        rows.append(dict(qs=min(bs_q, q), qe=max(bs_q, q), st=strand, ts=bs_t, te=t, alen=t - bs_t))
     if not rows:
         raise SystemExit("no alignments between the windows: widen --cw-win")
     cov = merge([(r["ts"], r["te"]) for r in rows])
