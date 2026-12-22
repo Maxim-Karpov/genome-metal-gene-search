@@ -27,7 +27,7 @@ CW (lineage B, Cwmystwyth mine), DP (lineage A, reference genome wcLumRube1.1, G
 | 6 | `nramp_survey/` | `nramp_checks.py`, `fetch_wgs_hits.py`, `contig_check.py`, `nramp_oligo.py`, `nramp_oligo_local.py`, `pata_check.sh` | NRAMP survey of public genomes and transcriptomes (Supplementary Table 3) |
 | 7 | `trees/` | `build_family_tree.py`, `tree_nramp.sh`, `tree_nramp_clean.sh`, `mt_est_tree.py`, `pcs_refs.py` | Phylogenies (MAFFT → trimAl → IQ-TREE; Supplementary Data 4) |
 | 8 | `divergence/` | `lineage_divergence.py`, `liftoff_cds.py` | dN and dS of single-copy orthologues between CW, DP and G (Fig. 2) |
-| 9 | `figures/` | `fig1.py`, `fig2.py`, `fig5.py` (and the scripts for Figs 3 and 4 and the Supplementary Figures) | Main and supplementary figures |
+| 9 | `figures/` | `fig1.py`, `fig2.py`, `fig5.py` | Figs 1, 2 and 5. The data plotted in every figure are in the Source Data file and Supplementary Data 1–4 |
 | 10 | `supplementary_data/` | `collect_supp_tables.sh`, `collect_trees.sh`, then `run_groups.py` → `build_table2.py` → `build_table1.py` → `build_table4.py` → `build_table56.py` → `build_table3.py` → `build_table10.py` → `write_all.py` | Builds Supplementary Data 1–4 (.xlsx) from the search folders and tree inputs |
 
 ## Paths
